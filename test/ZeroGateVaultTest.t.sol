@@ -19,28 +19,24 @@ contract ZeroGateVaultTTest is Test {
     address alice = makeAddr("Alice");
     address bob = makeAddr("Bob");
     uint256 amount = 100;
-
+    uint256 threshold = 799;
     function setUp() public {
         token = new MockERC20();
         verifier = new MockVerifier(true);
-        vault = new ZeroGateVault(token, verifier);
+        vault = new ZeroGateVault(token, verifier, threshold);
         token.mint(alice, balanceOfAlice);
         token.mint(bob, balanceOfBob);
     }
 
     /// Helper Function
-    function _inputsFor(address user) internal pure returns (bytes32[] memory inputs) {
-        inputs = new bytes32[](1);
-        inputs[0] = bytes32(uint256(uint160(user)));
-    }
+
 
     /// Testing Area
     function testDepositWithValidProof() public {
-        _inputsFor(alice);
-
+    
         vm.startPrank(alice);
         token.approve(address(vault), amount);
-        vault.depositWithProof(amount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
 
         assertEq(vault.balanceOf(alice), 100);
@@ -50,13 +46,12 @@ contract ZeroGateVaultTTest is Test {
     }
 
     function testDepositWithInvalidProof() public {
-        _inputsFor(alice);
 
         verifier.setShouldPass(false);
         vm.startPrank(alice);
         token.approve(address(vault), amount);
         vm.expectRevert(ZeroGateVault.ZGV_ProofDenied.selector);
-        vault.depositWithProof(amount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
 
         assertEq(vault.balanceOf(alice), 0);
@@ -92,14 +87,11 @@ contract ZeroGateVaultTTest is Test {
     }
 
     function testDepositWithWrongReceiverRevert() public {
-        bytes memory proof = "";
-        bytes32[] memory publicInputs = new bytes32[](1);
-        publicInputs[0]; /* Bob's address in bytes32 form */
 
         vm.startPrank(alice);
         token.approve(address(vault), amount);
         vm.expectRevert(ZeroGateVault.ZGV_InvalidPublicInputs.selector);
-        vault.depositWithProof(amount, alice, proof, publicInputs);
+        vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
 
         assertEq(vault.balanceOf(alice), 0);
@@ -107,25 +99,13 @@ contract ZeroGateVaultTTest is Test {
         assertFalse(vault.isVerified(alice));
     }
 
-    function testDepositWithEmptyPublicInputsRevert() public {
-        bytes memory proof = "";
-        bytes32[] memory publicInputs = new bytes32[](0);
 
-        vm.startPrank(alice);
-        token.approve(address(vault), amount);
-        vm.expectRevert(ZeroGateVault.ZGV_InvalidPublicInputs.selector);
-        vault.depositWithProof(amount, alice, proof, publicInputs);
-        vm.stopPrank();
 
-        assertEq(vault.balanceOf(alice), 0);
-        assertEq(token.balanceOf(address(vault)), 0);
-        assertFalse(vault.isVerified(alice));
-    }
 
     function testTransferToUnverifiedRevert() public {
         vm.startPrank(alice);
         token.approve(address(vault), amount);
-        vault.depositWithProof(amount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(amount, alice, "");
         vm.expectRevert(ZeroGateVault.ZGV_RecipientNotVerified.selector);
         vault.transfer(bob, 50);
         vm.stopPrank();
@@ -138,12 +118,12 @@ contract ZeroGateVaultTTest is Test {
     function testTransferToVerified() public {
         vm.startPrank(alice);
         token.approve(address(vault), amount);
-        vault.depositWithProof(amount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
 
         vm.startPrank(bob);
         token.approve(address(vault), amount);
-        vault.depositWithProof(amount, bob, "", _inputsFor(bob));
+        vault.depositWithProof(amount, bob, "");
         vm.stopPrank();
 
         vm.prank(alice);
@@ -161,7 +141,7 @@ contract ZeroGateVaultTTest is Test {
     function testWithdrawFunction() public {
         vm.startPrank(alice);
         token.approve(address(vault), amount);
-        vault.depositWithProof(amount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
 
         assertTrue(vault.isVerified(alice));
@@ -178,7 +158,7 @@ contract ZeroGateVaultTTest is Test {
     function testRedeemAfterDeposit() public {
         vm.startPrank(alice);
         token.approve(address(vault), amount);
-        vault.depositWithProof(amount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
 
         assertTrue(vault.isVerified(alice));
@@ -196,10 +176,23 @@ contract ZeroGateVaultTTest is Test {
         // _depositAs(alice, _amount);
         vm.startPrank(alice);
         token.approve(address(vault), depositAmount);
-        vault.depositWithProof(depositAmount, alice, "", _inputsFor(alice));
+        vault.depositWithProof(depositAmount, alice, "");
         vm.stopPrank();
 
         assertEq(vault.balanceOf(alice), depositAmount);
         assertEq(token.balanceOf(address(vault)), depositAmount);
+    }
+
+    function testDepositRevertsWhenInputsDontMatch() public {
+        // 1. Tell the mock to expect threshold 799 and ALICE as the receiver
+        verifier.setExpectedInputs(bytes32(threshold), bytes32(uint256(uint160(alice))));
+
+        // 2. Bob (not Alice) tries to deposit for himself
+        vm.startPrank(bob);
+        token.approve(address(vault), amount);
+
+        vm.expectRevert(ZeroGateVault.ZGV_ProofDenied.selector);
+        vault.depositWithProof(amount, bob, "");
+        vm.stopPrank();
     }
 }

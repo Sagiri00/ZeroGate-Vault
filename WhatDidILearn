@@ -1,0 +1,3 @@
+// The hardest thing for me in this project was during the testing phase where i have to regularly convert bytes code into something else to verify the proof and often time i use to ask AI why did it did this or that and everything was just bouncing off my head.
+// Most of the time i use to just ignore what just happened but after 2-3 days i use to look again at the code and then i wonder how did i didnt understand this thing at that time.
+// AI has helped me a Lot during this project to understand what is going under the hood and why we are using this or that but still i sometimes get confused between the pure or bytes or bytes32 and how to read these and whats the difference between them,...
