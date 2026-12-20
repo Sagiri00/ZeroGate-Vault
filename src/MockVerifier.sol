@@ -10,9 +10,9 @@ contract MockVerifier is IVerifier {
     bool public checkInputs;
     bytes32 public expectedThreshold;
     bytes32 public expectedReceiver;
+
     constructor(bool shouldPass_) {
         shouldPass = shouldPass_;
-        
     }
 
     function setShouldPass(bool value) external {
