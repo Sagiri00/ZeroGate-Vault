@@ -6,6 +6,7 @@ import {MockERC20} from "test/Mocks/MockERC20.t.sol";
 import {MockVerifier} from "src/MockVerifier.sol";
 import {ZeroGateVault} from "src/ZeroGateVault.sol";
 import {IERC20} from "lib/forge-std/src/interfaces/IERC20.sol";
+import {IVerifier} from "src/IVerifier.sol";
 
 contract ZeroGateVaultTTest is Test {
     MockERC20 token;
@@ -30,6 +31,19 @@ contract ZeroGateVaultTTest is Test {
     }
 
     /// Helper Function
+    function _inputsFor(address receiver) internal view returns (bytes32[] memory inputs) {
+        inputs = new bytes32[](2);
+        inputs[0] = bytes32(threshold);
+        inputs[1] = bytes32(uint256(uint160(receiver)));
+    }
+
+    // function _inputsFor(
+    //     address receiver
+    // ) internal view returns (bytes32[] memory inputs) {
+    //     inputs = new bytes32[](2);
+    //     inputs[0] = bytes32(threshold);
+    //     inputs[1] = bytes32(uint256(uint160(receiver)));
+    // }
 
     /// Testing Area
     function testDepositWithValidProof() public {
@@ -180,15 +194,25 @@ contract ZeroGateVaultTTest is Test {
 
     // Need to check this test
 
-    function testDepositWithWrongReceiverRevert() public {
+    function testVaultSendsThresholdAndReceiverToVerifier() public {
         vm.startPrank(alice);
-        token.approve(address(vault), amount); // This approve function is creating the problem
-        // vm.expectRevert(ZeroGateVault.ZGV_InvalidPublicInputs.selector);
+        token.approve(address(vault), amount);
+        vm.expectCall(address(verifier), abi.encodeCall(IVerifier.verify, (bytes(""), _inputsFor(alice))));
         vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
+    }
+    
+    function testDepositForAnotherReceiver() public {
+        vm.startPrank(alice);
+        token.approve(address(vault), amount);
+        vm.expectCall(address(verifier), abi.encodeCall(IVerifier.verify, (bytes(""), _inputsFor(bob))));
+        vault.depositWithProof(amount, bob, "");
+        vm.stopPrank();
 
-        assertEq(vault.balanceOf(alice), 0);
-        assertEq(token.balanceOf(address(vault)), 0);
+        assertEq(vault.balanceOf(bob), amount); // bob got the shares
+        assertEq(vault.balanceOf(alice), 0); // alice got none
+        assertEq(token.balanceOf(alice), balanceOfAlice - amount); // alice paid
+        assertTrue(vault.isVerified(bob));
         assertFalse(vault.isVerified(alice));
     }
 }
