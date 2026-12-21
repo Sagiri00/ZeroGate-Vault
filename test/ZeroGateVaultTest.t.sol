@@ -201,7 +201,7 @@ contract ZeroGateVaultTTest is Test {
         vault.depositWithProof(amount, alice, "");
         vm.stopPrank();
     }
-    
+
     function testDepositForAnotherReceiver() public {
         vm.startPrank(alice);
         token.approve(address(vault), amount);
